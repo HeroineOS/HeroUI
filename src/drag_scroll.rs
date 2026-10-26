@@ -72,6 +72,13 @@ fn glide(s: &Scroll) -> crate::anim::Tween {
     })
 }
 
+/// Scrolls to `y` and repaints everything: FLTK's copy-the-pixels scroll
+/// leaves custom-drawn children blank in some windows (the bar's popups).
+fn jump(s: &mut Scroll, y: i32) {
+    s.scroll_to(s.xposition(), y);
+    s.redraw();
+}
+
 fn max_pos(s: &Scroll) -> i32 {
     (content_height(s) - s.h()).max(0)
 }
@@ -81,7 +88,11 @@ fn max_pos(s: &Scroll) -> i32 {
 /// speed).
 fn wheel_glide(s: &mut Scroll, before: i32) {
     let after = s.yposition();
-    if after == before || !crate::anim::enabled() {
+    if after == before {
+        return;
+    }
+    s.redraw();
+    if !crate::anim::enabled() {
         return;
     }
     let t = glide(s);
@@ -91,13 +102,13 @@ fn wheel_glide(s: &mut Scroll, before: i32) {
         t.set(before as f64);
     }
     let target = (base + (after - before) as f64).clamp(0.0, max_pos(s) as f64);
-    s.scroll_to(s.xposition(), t.get().round() as i32);
+    jump(s, t.get().round() as i32);
     let mut s2 = s.clone();
     t.spring_to(target, crate::anim::Spring { response: 0.22, damping: 1.0 }, move || {
         if let Some((_, t)) = GLIDES.with(|g| g.borrow().iter().find(|(o, _)| o.as_widget_ptr() == s2.as_widget_ptr()).cloned()) {
             let y = t.get().round() as i32;
             if !s2.was_deleted() && y != s2.yposition() {
-                s2.scroll_to(s2.xposition(), y);
+                jump(&mut s2, y);
             }
         }
     });
@@ -124,7 +135,7 @@ fn flick(s: Scroll, mut speed: f64) {
         pos = pos.clamp(0.0, max);
         let y = pos.round() as i32;
         if y != s.yposition() {
-            s.scroll_to(s.xposition(), y);
+            jump(&mut s, y);
         }
         !stop
     });
@@ -256,7 +267,7 @@ unsafe extern "C" fn dispatch(event: c_int, window: *mut c_void) -> c_int {
                 let max = max_pos(&g.scroll);
                 let pos = (g.start_pos - dy).clamp(0, max);
                 if pos != g.scroll.yposition() {
-                    g.scroll.scroll_to(g.scroll.xposition(), pos);
+                    jump(&mut g.scroll, pos);
                 }
                 true
             });
