@@ -610,6 +610,17 @@ thread_local! {
 /// see-through (Wayland with the fltk-sys fork). Otherwise it's filled
 /// with the theme background as usual, and an app may want to draw
 /// differently (e.g. bar islands in a contrasting color).
+/// The slow start-up that doesn't depend on what the window will show:
+/// connecting to the display and loading the first font. For a process kept
+/// waiting (HeroPortal's spare dialog) so `run` has less to do when the
+/// request comes. Safe to call before `run`, which finds it done.
+pub fn prewarm() {
+    let _ = fltk::app::App::default();
+    drag_scroll::install();
+    fltk::draw::set_font(fltk::enums::Font::Helvetica, 14);
+    let _ = fltk::draw::width("Ag");
+}
+
 pub fn is_transparent() -> bool {
     TRANSPARENT.with(Cell::get)
 }
