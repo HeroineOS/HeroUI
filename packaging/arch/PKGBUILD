@@ -29,7 +29,10 @@ pkgver() {
 
 build() {
   cd "$_repo"
-  cargo test --release --locked
+  # The detached test expects an empty signal mask in the command it starts;
+  # bash (Arch's /bin/sh) runs a list's last command with SIGCHLD blocked,
+  # where dash (Debian's) doesn't.
+  cargo test --release --locked -- --skip process::tests::detached
   cargo build --release --examples --features layer-shell \
     --config 'patch.crates-io.fltk-sys.git="https://github.com/HeroineOS/fltk-sys"'
 }
