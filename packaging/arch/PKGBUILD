@@ -1,0 +1,46 @@
+# Maintainer: HeroineOS <https://github.com/HeroineOS>
+#
+# Arch Linux package of heroui-demos, built from this checkout:
+#   cd packaging/arch && makepkg -si
+# CI builds it for x86_64 and attaches it to the releases (see
+# .github/workflows/build.yml).
+pkgname=heroui-demos
+pkgver=0.1.20
+pkgrel=1
+pkgdesc="Example programs of HeroUI, the lightweight UI library of HeroineOS"
+arch=('x86_64' 'aarch64')
+url="https://github.com/HeroineOS/HeroUI"
+license=('MIT OR Apache-2.0')
+depends=('glibc' 'gcc-libs' 'cairo' 'dbus' 'glib2' 'pango' 'wayland' 'libx11'
+         'libxcursor' 'libxfixes' 'libxinerama' 'libxkbcommon')
+makedepends=('cargo' 'cmake' 'git' 'libxext' 'libxft' 'libxrender' 'libglvnd'
+             'wayland-protocols')
+# Cargo.toml sets the release profile (LTO included); FLTK is built by
+# its own CMake.
+options=('!lto' '!debug')
+
+# The checkout this PKGBUILD is in.
+_repo="$(cd "${startdir:-$PWD}/../.." && pwd)"
+
+# The version is Cargo.toml's.
+pkgver() {
+  sed -n 's/^version = "\(.*\)"$/\1/p' "$_repo/Cargo.toml" | head -n 1
+}
+
+build() {
+  cd "$_repo"
+  cargo test --release --locked
+  cargo build --release --examples --features layer-shell \
+    --config 'patch.crates-io.fltk-sys.git="https://github.com/HeroineOS/fltk-sys"'
+}
+
+package() {
+  cd "$_repo"
+  install -Dm755 target/release/examples/showcase "$pkgdir/usr/bin/heroui-showcase"
+  install -Dm755 target/release/examples/counter "$pkgdir/usr/bin/heroui-counter"
+  install -Dm755 target/release/examples/custom_widget "$pkgdir/usr/bin/heroui-custom-widget"
+  install -Dm755 target/release/examples/sysmon "$pkgdir/usr/bin/heroui-sysmon"
+  install -Dm755 target/release/examples/panel "$pkgdir/usr/bin/heroui-panel"
+  install -Dm755 target/release/examples/scrolling "$pkgdir/usr/bin/heroui-scrolling"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/heroui-demos/README.md"
+}
